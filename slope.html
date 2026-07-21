@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DESCENSO — Slope Runner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --violeta:#150826;
+    --violeta2:#1F0E3A;
+    --magenta:#FF2D95;
+    --cian:#00E5FF;
+    --ambar:#FFB703;
+    --casi-negro:#09040F;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{
+    width:100%; height:100%;
+    background:var(--casi-negro);
+    overflow:hidden;
+    font-family:'Rajdhani',sans-serif;
+    color:#EFE9FF;
+  }
+  #canvasWrap{ position:fixed; inset:0; }
+  canvas{ display:block; }
+
+  .mono{ font-family:'Space Mono',monospace; }
+
+  /* ---------- HUD ---------- */
+  #hud{
+    position:fixed; top:0; left:0; right:0;
+    display:flex; justify-content:space-between; align-items:flex-start;
+    padding:22px 28px;
+    pointer-events:none;
+    z-index:10;
+  }
+  .hud-block{
+    background:rgba(21,8,38,0.55);
+    border:1px solid rgba(0,229,255,0.25);
+    border-radius:10px;
+    padding:10px 18px;
+    backdrop-filter:blur(4px);
+  }
+  .hud-label{
+    font-family:'Space Mono',monospace;
+    font-size:0.65rem;
+    letter-spacing:0.25em;
+    color:var(--cian);
+    opacity:0.8;
+  }
+  .hud-value{
+    font-family:'Rajdhani',sans-serif;
+    font-weight:700;
+    font-size:1.7rem;
+    letter-spacing:0.03em;
+    margin-top:2px;
+  }
+  #best .hud-value{ color:var(--ambar); font-size:1.2rem; }
+
+  /* ---------- PANTALLAS ---------- */
+  .screen{
+    position:fixed; inset:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center;
+    background:radial-gradient(ellipse at 50% 30%, rgba(255,45,149,0.12), transparent 60%), rgba(9,4,15,0.86);
+    backdrop-filter:blur(3px);
+    z-index:20;
+    padding:20px;
+  }
+  .hidden{ display:none; }
+
+  .title{
+    font-family:'Rajdhani',sans-serif;
+    font-weight:700;
+    font-size:clamp(2.6rem,10vw,5.5rem);
+    letter-spacing:0.05em;
+    line-height:0.95;
+    background:linear-gradient(180deg, #fff 0%, var(--cian) 100%);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    text-shadow:0 0 40px rgba(0,229,255,0.35);
+  }
+  .title span{ color:var(--magenta); -webkit-text-fill-color:var(--magenta); }
+
+  .subtitle{
+    font-family:'Space Mono',monospace;
+    font-size:0.85rem;
+    letter-spacing:0.15em;
+    color:#c8bfe0;
+    margin-top:16px;
+    max-width:420px;
+    line-height:1.7;
+  }
+  .subtitle b{ color:var(--ambar); }
+
+  .btn{
+    margin-top:34px;
+    background:var(--cian);
+    color:var(--casi-negro);
+    border:none;
+    font-family:'Rajdhani',sans-serif;
+    font-weight:700;
+    font-size:1.15rem;
+    letter-spacing:0.08em;
+    padding:14px 42px;
+    border-radius:8px;
+    cursor:pointer;
+    box-shadow:0 0 30px rgba(0,229,255,0.4);
+    transition:transform .12s, box-shadow .12s;
+  }
+  .btn:hover{ transform:translateY(-2px); box-shadow:0 0 40px rgba(0,229,255,0.6); }
+  .btn:active{ transform:translateY(0); }
+
+  .btn.secondary{
+    background:transparent;
+    color:var(--magenta);
+    border:1px solid var(--magenta);
+    box-shadow:none;
+    margin-top:14px;
+  }
+
+  #gameOverScreen .title{
+    background:linear-gradient(180deg, #fff 0%, var(--magenta) 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 0 40px rgba(255,45,149,0.35);
+  }
+
+  .stat-row{
+    display:flex; gap:28px; margin-top:24px;
+  }
+  .stat{
+    text-align:center;
+  }
+  .stat .n{ font-family:'Space Mono',monospace; font-weight:700; font-size:1.8rem; color:var(--cian); }
+  .stat .l{ font-family:'Space Mono',monospace; font-size:0.6rem; letter-spacing:0.2em; color:#a999cc; margin-top:4px; }
+
+  #controls-hint{
+    position:fixed; bottom:18px; left:50%; transform:translateX(-50%);
+    font-family:'Space Mono',monospace; font-size:0.7rem; letter-spacing:0.1em;
+    color:#a999cc; opacity:0.7; z-index:10; text-align:center;
+    pointer-events:none;
+  }
+  #controls-hint kbd{
+    background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2);
+    border-radius:4px; padding:2px 7px; margin:0 2px; color:#EFE9FF;
+  }
+
+  /* controles táctiles para mobile */
+  #touchControls{
+    position:fixed; bottom:20px; left:0; right:0;
+    display:none;
+    justify-content:space-between;
+    padding:0 24px;
+    z-index:15;
+  }
+  .tbtn{
+    width:76px; height:76px;
+    border-radius:50%;
+    background:rgba(0,229,255,0.12);
+    border:1px solid rgba(0,229,255,0.4);
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.6rem; color:var(--cian);
+    user-select:none; -webkit-user-select:none;
+  }
+  .tbtn:active{ background:rgba(0,229,255,0.3); }
+  @media (max-width:720px){
+    #touchControls{ display:flex; }
+    #controls-hint{ display:none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="canvasWrap"></div>
+
+<div id="hud">
+  <div class="hud-block">
+    <div class="hud-label">DISTANCIA</div>
+    <div class="hud-value mono"><span id="distVal">0</span> m</div>
+  </div>
+  <div class="hud-block" id="best">
+    <div class="hud-label">RÉCORD</div>
+    <div class="hud-value mono"><span id="bestVal">0</span> m</div>
+  </div>
+</div>
+
+<div id="controls-hint">
+  MOVER: <kbd>&larr;</kbd> <kbd>A</kbd> &nbsp; / &nbsp; <kbd>&rarr;</kbd> <kbd>D</kbd> &nbsp;&nbsp; SALTAR: <kbd>ESPACIO</kbd>
+</div>
+
+<div id="touchControls">
+  <div class="tbtn" id="btnLeft">◀</div>
+  <div class="tbtn" id="btnJump">⤒</div>
+  <div class="tbtn" id="btnRight">▶</div>
+</div>
+
+<div class="screen" id="startScreen">
+  <div class="title">DES<span>CENSO</span></div>
+  <div class="subtitle">Una bola. Una pendiente infinita. Cada segundo va más rápido.<br>Esquivá los bloques, saltá los huecos y llegá lo más lejos posible.</div>
+  <button class="btn" id="startBtn">EMPEZAR A RODAR</button>
+</div>
+
+<div class="screen hidden" id="gameOverScreen">
+  <div class="title">TE CAÍSTE</div>
+  <div class="stat-row">
+    <div class="stat">
+      <div class="n mono" id="finalDist">0m</div>
+      <div class="l">DISTANCIA</div>
+    </div>
+    <div class="stat">
+      <div class="n mono" id="finalBest">0m</div>
+      <div class="l">RÉCORD</div>
+    </div>
+  </div>
+  <button class="btn" id="retryBtn">VOLVER A INTENTAR</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+  // ---------------------------------------------------------
+  // CONFIGURACIÓN GENERAL
+  // ---------------------------------------------------------
+  const LANE_WIDTH = 8;          // ancho total de la pista
+  const SEGMENT_LENGTH = 6;      // largo de cada bloque de pista
+  const SEGMENTS_VISIBLE = 40;   // cuántos segmentos existen a la vez
+  const BALL_RADIUS = 0.55;
+
+  let scene, camera, renderer, ball, ballLight;
+  let segments = [];
+  let obstacles = [];
+  let holes = [];
+  let clock;
+
+  let running = false;
+  let gameOver = false;
+  let distance = 0;
+  // El récord se guarda solo en memoria mientras la página esté abierta
+  // (se reinicia si recargás el archivo).
+  let best = 0;
+
+  let baseSpeed = 14;
+  let speed = baseSpeed;
+  const maxSpeed = 38;
+
+  let playerX = 0;
+  let velX = 0;
+  let velY = 0;
+  let playerY = BALL_RADIUS;
+  let grounded = true;
+  let rotationSpeed = 0;
+
+  let keys = { left:false, right:false };
+  let lastHoleZ = -9999;
+
+  const bestValEl = document.getElementById('bestVal');
+  const distValEl = document.getElementById('distVal');
+  bestValEl.textContent = Math.floor(best);
+
+  // ---------------------------------------------------------
+  // INIT THREE.JS
+  // ---------------------------------------------------------
+  function init(){
+    scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x150826, 20, 95);
+    scene.background = new THREE.Color(0x150826);
+
+    camera = new THREE.PerspectiveCamera(65, window.innerWidth/window.innerHeight, 0.1, 200);
+    camera.position.set(0, 5.5, 9);
+    camera.lookAt(0, 0, -10);
+
+    renderer = new THREE.WebGLRenderer({ antialias:true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.getElementById('canvasWrap').appendChild(renderer.domElement);
+
+    // luces
+    const ambient = new THREE.AmbientLight(0x6644aa, 0.9);
+    scene.add(ambient);
+    const dir = new THREE.DirectionalLight(0xff6ec7, 0.6);
+    dir.position.set(-10, 20, 10);
+    scene.add(dir);
+
+    // bola
+    const ballGeo = new THREE.SphereGeometry(BALL_RADIUS, 24, 24);
+    const ballMat = new THREE.MeshStandardMaterial({
+      color:0x00e5ff, emissive:0x0077aa, emissiveIntensity:0.6, roughness:0.3, metalness:0.4
+    });
+    ball = new THREE.Mesh(ballGeo, ballMat);
+    ball.position.set(0, BALL_RADIUS, 0);
+    scene.add(ball);
+
+    ballLight = new THREE.PointLight(0x00e5ff, 1.4, 12);
+    ballLight.position.set(0, 1, 0);
+    ball.add(ballLight);
+
+    // pista inicial
+    for(let i=0;i<SEGMENTS_VISIBLE;i++){
+      createSegment(-i*SEGMENT_LENGTH);
+    }
+
+    window.addEventListener('resize', onResize);
+    setupInput();
+    clock = new THREE.Clock();
+    animate();
+  }
+
+  function onResize(){
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+
+  // ---------------------------------------------------------
+  // GENERACIÓN DE PISTA
+  // ---------------------------------------------------------
+  function createSegment(zPos){
+    const isHole = (segments.length > 6) && (zPos < lastHoleZ - 24) && Math.random() < 0.16;
+
+    if(isHole){
+      lastHoleZ = zPos;
+      holes.push(zPos);
+      segments.push({ z: zPos, hole:true, mesh:null });
+      maybeAddObstacle(zPos, true);
+      return;
+    }
+
+    const geo = new THREE.BoxGeometry(LANE_WIDTH, 0.6, SEGMENT_LENGTH - 0.15);
+    const t = (Math.abs(zPos) / 40) % 1;
+    const colorA = new THREE.Color(0x1F0E3A);
+    const colorB = new THREE.Color(0x2b1552);
+    const col = colorA.clone().lerp(colorB, Math.sin(zPos*0.05)*0.5+0.5);
+    const mat = new THREE.MeshStandardMaterial({ color: col, roughness:0.7, metalness:0.15 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(0, -0.3, zPos);
+    scene.add(mesh);
+
+    // bordes con brillo (líneas de carril)
+    const edgeGeo = new THREE.BoxGeometry(0.12, 0.15, SEGMENT_LENGTH - 0.15);
+    const edgeMat = new THREE.MeshStandardMaterial({ color:0x00e5ff, emissive:0x00e5ff, emissiveIntensity:0.9 });
+    const edgeL = new THREE.Mesh(edgeGeo, edgeMat);
+    edgeL.position.set(-LANE_WIDTH/2, 0.05, zPos);
+    const edgeR = edgeL.clone();
+    edgeR.position.x = LANE_WIDTH/2;
+    scene.add(edgeL); scene.add(edgeR);
+
+    segments.push({ z: zPos, hole:false, mesh, extras:[edgeL, edgeR] });
+
+    maybeAddObstacle(zPos, false);
+  }
+
+  function maybeAddObstacle(zPos, onHoleSegment){
+    if(onHoleSegment) return; // no poner obstáculos justo sobre un hueco
+    if(Math.abs(zPos) < 18) return; // zona segura inicial
+    if(Math.random() < 0.22){
+      const laneX = (Math.floor(Math.random()*3) - 1) * (LANE_WIDTH/3.2);
+      const size = 1.1 + Math.random()*0.6;
+      const geo = new THREE.BoxGeometry(size, size, size);
+      const mat = new THREE.MeshStandardMaterial({
+        color:0xff2d95, emissive:0xaa0055, emissiveIntensity:0.5, roughness:0.4
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(laneX, size/2 - 0.3, zPos);
+      scene.add(mesh);
+      obstacles.push({ mesh, x:laneX, z:zPos, size });
+    }
+  }
+
+  function recycleSegments(){
+    const threshold = camera.position.z + SEGMENT_LENGTH * 2;
+    while(segments.length && segments[0].z > threshold){
+      const seg = segments.shift();
+      if(seg.mesh) scene.remove(seg.mesh);
+      if(seg.extras) seg.extras.forEach(m => scene.remove(m));
+    }
+    obstacles = obstacles.filter(o => {
+      if(o.z > threshold + SEGMENT_LENGTH){ scene.remove(o.mesh); return false; }
+      return true;
+    });
+    holes = holes.filter(h => h > threshold);
+
+    const farthestZ = segments.length ? segments[segments.length-1].z : 0;
+    while(segments.length < SEGMENTS_VISIBLE){
+      createSegment(farthestZ - SEGMENT_LENGTH * (SEGMENTS_VISIBLE - segments.length));
+      break;
+    }
+  }
+
+  // ---------------------------------------------------------
+  // INPUT
+  // ---------------------------------------------------------
+  function setupInput(){
+    window.addEventListener('keydown', (e) => {
+      if(e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+      if(e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+      if(e.code === 'Space'){ tryJump(); e.preventDefault(); }
+    });
+    window.addEventListener('keyup', (e) => {
+      if(e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      if(e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    });
+
+    const bindTouch = (el, onDown, onUp) => {
+      el.addEventListener('touchstart', (e)=>{ e.preventDefault(); onDown(); });
+      el.addEventListener('touchend', (e)=>{ e.preventDefault(); onUp && onUp(); });
+      el.addEventListener('mousedown', onDown);
+      el.addEventListener('mouseup', ()=> onUp && onUp());
+    };
+    bindTouch(document.getElementById('btnLeft'), ()=>keys.left=true, ()=>keys.left=false);
+    bindTouch(document.getElementById('btnRight'), ()=>keys.right=true, ()=>keys.right=false);
+    bindTouch(document.getElementById('btnJump'), ()=>tryJump());
+  }
+
+  function tryJump(){
+    if(!running || gameOver) return;
+    if(grounded){
+      velY = 9.5;
+      grounded = false;
+    }
+  }
+
+  // ---------------------------------------------------------
+  // LOOP PRINCIPAL
+  // ---------------------------------------------------------
+  function animate(){
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+
+    if(running && !gameOver){
+      update(dt);
+    }
+    renderer.render(scene, camera);
+  }
+
+  function update(dt){
+    // velocidad progresiva
+    speed = Math.min(maxSpeed, baseSpeed + distance * 0.045);
+
+    // avance de distancia / mundo
+    distance += speed * dt;
+    distValEl.textContent = Math.floor(distance);
+
+    // mover mundo hacia la cámara (el jugador "avanza" pero se queda fijo en z=0 visualmente,
+    // en realidad movemos la cámara y el mundo entero avanza con ella)
+    camera.position.z -= speed * dt;
+
+    // movimiento lateral
+    const accel = 22;
+    const maxVelX = 9;
+    if(keys.left) velX -= accel * dt;
+    if(keys.right) velX += accel * dt;
+    if(!keys.left && !keys.right) velX *= 0.86;
+    velX = Math.max(-maxVelX, Math.min(maxVelX, velX));
+    playerX += velX * dt;
+    const limit = LANE_WIDTH/2 - BALL_RADIUS*0.9;
+    if(playerX > limit){ playerX = limit; velX = 0; }
+    if(playerX < -limit){ playerX = -limit; velX = 0; }
+
+    // salto / gravedad
+    velY -= 26 * dt;
+    playerY += velY * dt;
+    if(playerY <= BALL_RADIUS){
+      playerY = BALL_RADIUS;
+      velY = 0;
+      grounded = true;
+    }
+
+    ball.position.x = playerX;
+    ball.position.y = playerY;
+    ball.position.z = camera.position.z - 9;
+
+    // rotación de rodado
+    rotationSpeed = speed * dt / BALL_RADIUS;
+    ball.rotation.x -= rotationSpeed;
+    ball.rotation.z -= velX * dt * 0.6;
+
+    // la cámara sigue a la bola suavemente en X
+    camera.position.x += (playerX*0.5 - camera.position.x) * Math.min(1, dt*4);
+    camera.lookAt(ball.position.x*0.6, 0, ball.position.z - 12);
+
+    checkGroundAndHoles();
+    checkObstacleCollisions();
+    recycleSegments();
+  }
+
+  function checkGroundAndHoles(){
+    if(!grounded) return; // en el aire no importa si hay hueco debajo
+    const ballZ = ball.position.z;
+    for(const hz of holes){
+      if(Math.abs(hz - ballZ) < SEGMENT_LENGTH/2 - 0.3){
+        endGame();
+        return;
+      }
+    }
+  }
+
+  function checkObstacleCollisions(){
+    const ballZ = ball.position.z;
+    for(const o of obstacles){
+      if(Math.abs(o.z - ballZ) < (o.size/2 + BALL_RADIUS*0.75)){
+        if(Math.abs(o.x - ball.position.x) < (o.size/2 + BALL_RADIUS*0.75)){
+          if(ball.position.y < (o.size - 0.3 + BALL_RADIUS*0.4)){
+            endGame();
+            return;
+          }
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------
+  // ESTADOS DE JUEGO
+  // ---------------------------------------------------------
+  function startGame(){
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('gameOverScreen').classList.add('hidden');
+    resetWorld();
+    running = true;
+    gameOver = false;
+  }
+
+  function resetWorld(){
+    segments.forEach(s => { if(s.mesh) scene.remove(s.mesh); if(s.extras) s.extras.forEach(m=>scene.remove(m)); });
+    obstacles.forEach(o => scene.remove(o.mesh));
+    segments = []; obstacles = []; holes = []; lastHoleZ = -9999;
+
+    distance = 0;
+    speed = baseSpeed;
+    playerX = 0; velX = 0; velY = 0; playerY = BALL_RADIUS; grounded = true;
+    ball.rotation.set(0,0,0);
+
+    camera.position.set(0, 5.5, 9);
+
+    for(let i=0;i<SEGMENTS_VISIBLE;i++){
+      createSegment(camera.position.z - i*SEGMENT_LENGTH - 6);
+    }
+    distValEl.textContent = '0';
+  }
+
+  function endGame(){
+    if(gameOver) return;
+    gameOver = true;
+    running = false;
+    if(distance > best){
+      best = distance;
+    }
+    bestValEl.textContent = Math.floor(best);
+    document.getElementById('finalDist').textContent = Math.floor(distance) + 'm';
+    document.getElementById('finalBest').textContent = Math.floor(best) + 'm';
+    document.getElementById('gameOverScreen').classList.remove('hidden');
+  }
+
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('retryBtn').addEventListener('click', startGame);
+
+  init();
+})();
+</script>
+</body>
+</html>
